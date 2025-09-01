@@ -40,4 +40,15 @@ void init_wp_pool() {
 }
 
 /* TODO: Implement the functionality of watchpoint */
-
+void wp_display() {
+  WP *temp = head;
+  if (temp == NULL) {
+    printf("No watchpoint.\n");
+    return;
+  }
+  printf("Num:");
+  while (temp != NULL) {
+    printf("%d\n", temp->NO);
+    temp = temp->next;
+  }
+}

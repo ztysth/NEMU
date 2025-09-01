@@ -18,6 +18,7 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 #include <utils.h>
+#include <memory/paddr.h>
 #include "sdb.h"
 
 static int is_batch_mode = false;
@@ -55,6 +56,10 @@ static int cmd_q(char *args) {
 }
 
 static int cmd_help(char *args);
+static int cmd_si(char *args);
+static int cmd_info(char *args);
+static int cmd_x(char *args);
+extern void wp_display();
 
 static struct {
   const char *name;
@@ -65,7 +70,11 @@ static struct {
   { "c", "Continue the execution of the program", cmd_c },
   { "q", "Exit NEMU", cmd_q },
 
+
   /* TODO: Add more commands */
+  { "si", "Single step execution", cmd_si },
+  { "info", "Show register state or watchpoint information", cmd_info },
+  { "x", "Scan memory", cmd_x },
 
 };
 
@@ -91,6 +100,122 @@ static int cmd_help(char *args) {
     }
     printf("Unknown command '%s'\n", arg);
   }
+  return 0;
+}
+
+static int cmd_si(char *args) {
+  int steps = 1;
+  
+  if (args != NULL) {
+    char *arg = strtok(args, " ");
+    if (arg != NULL) {
+      steps = 0;
+      char *p = arg;
+      while (*p >= '0' && *p <= '9') {
+        steps = steps * 10 + (*p - '0');
+        p++;
+      }
+      if (*p != '\0' || steps <= 0) {
+        printf("Invalid step count: %s\n", arg);
+        return 0;
+      }
+    }
+  }
+  
+  cpu_exec(steps);
+  return 0;
+}
+
+static int cmd_info(char *args) {
+  if (args != NULL) {
+    char *arg = strtok(args, " ");
+    if (arg != NULL) {
+      if (strcmp(arg, "r") == 0) {
+        isa_reg_display();
+        return 0;
+      } else if (strcmp(arg, "w") == 0) {
+        wp_display();
+        return 0;
+      } else {
+        printf("Invalid argument: %s\n", arg);
+        return 0;
+      }
+    }
+  }else {
+    printf("Usage: info r/w\n");
+    return 0;
+  }
+
+  return 0;
+}
+
+static int cmd_x(char *args) {
+  if (args == NULL) {
+    printf("Usage: x N ADDRESS\n");
+    return 0;
+  }
+
+  char *count_str = strtok(args, " ");
+  char *addr_str = strtok(NULL, " ");
+  
+  if (count_str == NULL || addr_str == NULL) {
+    printf("Usage: x N ADDRESS\n");
+    return 0;
+  }
+
+  int count = 0;
+  char *p = count_str;
+  while (*p >= '0' && *p <= '9') {
+    count = count * 10 + (*p - '0');
+    p++;
+  }
+  if (*p != '\0' || count <= 0) {
+    printf("Invalid count: %s\n", count_str);
+    return 0;
+  }
+
+  uint32_t address = 0;
+  p = addr_str;
+
+  if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+    p += 2;
+  }
+
+  while (*p != '\0') {
+    char c = *p;
+    uint32_t digit;
+    
+    if (c >= '0' && c <= '9') {
+      digit = c - '0';
+    } else if (c >= 'a' && c <= 'f') {
+      digit = c - 'a' + 10;
+    } else if (c >= 'A' && c <= 'F') {
+      digit = c - 'A' + 10;
+    } else {
+      printf("Invalid address: %s\n", addr_str);
+      return 0;
+    }
+    
+    address = address * 16 + digit;
+    p++;
+  }
+
+  for (int i = 0; i < count; i++) {
+    uint32_t value;
+    if (i % 4 == 0) {
+      printf("\n0x%08x:", address + i * 4);
+    }
+
+    int ret = isa_mmu_check(address + i * 4, 4, 0);
+    if (ret == 0) {
+      value = paddr_read(address + i * 4, 4);
+      printf(" %08x", value);
+    } else {
+      printf(" <invalid>");
+    }
+  }
+  printf("\n");
+  
   return 0;
 }
 
