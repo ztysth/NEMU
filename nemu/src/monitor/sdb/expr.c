@@ -80,7 +80,7 @@ typedef struct token {
   char str[32];
 } Token;
 
-static Token tokens[32] __attribute__((used)) = {};
+static Token tokens[1000] __attribute__((used)) = {};
 static int nr_token __attribute__((used))  = 0;
 
 static bool make_token(char *e) {
@@ -169,13 +169,10 @@ static bool check_parentheses(int p, int q) {
     if (tokens[i].type == TK_LPAREN) {
       count++;
     } else if (tokens[i].type == TK_RPAREN) {
-      if (count == 0 && i < q) {
-        return false;
-      }
       count--;
-    }
+    } if (count == 0) return i==q;
   }
-  return (count < 0)? false : true;
+  return false;
 }
 
 int operator_rule(int op_type) {
@@ -267,9 +264,10 @@ word_t eval(int p, int q, bool *success) {
           *success = false;
           return 0;
         }
-        return val1 / val2;
+        return (sword_t)val1 / (sword_t)val2;;
       default: 
         assert(0);
     }
   }
 }
+
