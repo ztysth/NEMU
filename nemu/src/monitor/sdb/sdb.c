@@ -59,6 +59,7 @@ static int cmd_help(char *args);
 static int cmd_si(char *args);
 static int cmd_info(char *args);
 static int cmd_x(char *args);
+static int cmd_p(char *args);
 extern void wp_display();
 
 static struct {
@@ -75,6 +76,7 @@ static struct {
   { "si", "Single step execution", cmd_si },
   { "info", "Show register state or watchpoint information", cmd_info },
   { "x", "Scan memory", cmd_x },
+  { "p", "Evaluate expression", cmd_p },
 
 };
 
@@ -216,6 +218,17 @@ static int cmd_x(char *args) {
   }
   printf("\n");
   
+  return 0;
+}
+
+static int cmd_p(char *args) {
+  bool success;
+  word_t result = expr(args, &success);
+  if (success) {
+    printf("%u\n", result);
+  } else {
+    printf("Invalid expression: %s\n", args);
+  }
   return 0;
 }
 

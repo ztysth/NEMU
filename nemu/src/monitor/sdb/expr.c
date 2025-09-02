@@ -14,14 +14,19 @@
 ***************************************************************************************/
 
 #include <isa.h>
+#include <string.h>
+#include <stdlib.h>
 
 /* We use the POSIX regex functions to process regular expressions.
  * Type 'man regex' for more information about POSIX regex functions.
  */
 #include <regex.h>
 
+
+word_t eval(int p, int q, bool *success);
+
 enum {
-  TK_NOTYPE = 256, TK_EQ,
+  TK_NOTYPE = 256, TK_EQ, TK_LPAREN, TK_RPAREN, TK_NUM, TK_DEREF, TK_HNUM, TK_NEG, TK_REG
 
   /* TODO: Add more token types */
 
@@ -38,7 +43,15 @@ static struct rule {
 
   {" +", TK_NOTYPE},    // spaces
   {"\\+", '+'},         // plus
+  {"-", '-'},           // minus
+  {"\\*", '*'},         // multiply
+  {"/", '/'},           // divide
+  {"\\(", TK_LPAREN},   // left parenthesis
+  {"\\)", TK_RPAREN},   // right parenthesis
   {"==", TK_EQ},        // equal
+  {"[0-9]+", TK_NUM},   // decimal integers
+  {"0[xX][0-9a-fA-F]+", TK_HNUM}, // hexadecimal integers
+  {"\\$\\w+", TK_REG},  // register
 };
 
 #define NR_REGEX ARRLEN(rules)
@@ -95,7 +108,32 @@ static bool make_token(char *e) {
          */
 
         switch (rules[i].token_type) {
-          default: TODO();
+          case TK_NOTYPE:
+            break;
+          case '+':
+          case '-':
+          case '*':
+          case '/':
+          case TK_LPAREN:
+          case TK_RPAREN:
+          case TK_EQ:
+            tokens[nr_token].type = rules[i].token_type;
+            tokens[nr_token].str[0] = '\0';
+            nr_token++;
+            break;
+          case TK_NUM:
+            tokens[nr_token].type = TK_NUM;
+            // 溢出检查
+            if (substr_len >= sizeof(tokens[nr_token].str)) {
+              printf("Number token too long at position %d\n", position);
+              return false;
+            }
+            strncpy(tokens[nr_token].str, substr_start, substr_len);
+            tokens[nr_token].str[substr_len] = '\0';
+            nr_token++;
+            break;
+          default:
+            TODO();
         }
 
         break;
@@ -111,7 +149,6 @@ static bool make_token(char *e) {
   return true;
 }
 
-
 word_t expr(char *e, bool *success) {
   if (!make_token(e)) {
     *success = false;
@@ -119,7 +156,120 @@ word_t expr(char *e, bool *success) {
   }
 
   /* TODO: Insert codes to evaluate the expression. */
-  TODO();
+  return eval(0, nr_token - 1, success);
+}
 
-  return 0;
+static bool check_parentheses(int p, int q) {
+  if (tokens[p].type != TK_LPAREN || tokens[q].type != TK_RPAREN) {
+    return false;
+  }
+  
+  int count = 0;
+  for (int i = p; i <= q; i++) {
+    if (tokens[i].type == TK_LPAREN) {
+      count++;
+    } else if (tokens[i].type == TK_RPAREN) {
+      if (count == 0 && i < q) {
+        return false;
+      }
+      count--;
+    }
+  }
+  return (count < 0)? false : true;
+}
+
+int operator_rule(int op_type) {
+  switch (op_type) {
+    case '+':
+    case '-':
+      return 1;
+    case '*':
+    case '/':
+      return 2;
+    case TK_DEREF:
+      return 3;
+    default:
+      printf("Unknown operator type: %d\n", op_type);
+      assert(0);
+  }
+}
+
+word_t eval(int p, int q, bool *success) {
+  *success = true;
+  if (p > q) {
+    /* Bad expression */
+    *success = false;
+    return 0;
+  }
+  else if (p == q) {
+    /* Single token.
+     * For now this token should be a number.
+     * Return the value of the number.
+     */
+    if (tokens[p].type == TK_NUM) {
+      return atoi(tokens[p].str);
+    } else if (tokens[p].type == TK_HNUM) {
+      return strtol(tokens[p].str, NULL, 16);
+    } else {
+      *success = false;
+      return 0;
+    }
+  }
+  else if (check_parentheses(p, q) == true) {
+    /* The expression is surrounded by a matched pair of parentheses.
+     * If that is the case, just throw away the parentheses.
+     */
+    return eval(p + 1, q - 1, success);
+  }
+  else {
+    int op = -1;
+    int op_type = 0;
+    int level = 0;
+    for(int i = p; i <= q; i++) {
+      if (tokens[i].type == TK_LPAREN) {
+        int count = 1;
+        i++;
+        while (i <= q && count > 0) {
+          if (tokens[i].type == TK_LPAREN) count++;
+          else if (tokens[i].type == TK_RPAREN) count--;
+          i++;
+        }
+        i--;
+        continue;
+      }
+      
+      if (tokens[i].type == '+' || tokens[i].type == '-' || 
+          tokens[i].type == '*' || tokens[i].type == '/') {
+        int curr_level = operator_rule(tokens[i].type);
+        if (op == -1 || curr_level <= level) {
+          level = curr_level;
+          op = i;
+          op_type = tokens[i].type;
+        }
+      }
+    }
+    
+    if (op == -1) {
+      *success = false;
+      return 0;
+    }
+    
+    word_t val1 = eval(p, op - 1, success);
+    word_t val2 = eval(op + 1, q, success);
+
+    switch (op_type) {
+      case '+': return val1 + val2;
+      case '-': return val1 - val2;
+      case '*': return val1 * val2;
+      case '/': 
+        if (val2 == 0) {
+          printf("Division by zero error\n");
+          *success = false;
+          return 0;
+        }
+        return val1 / val2;
+      default: 
+        assert(0);
+    }
+  }
 }
