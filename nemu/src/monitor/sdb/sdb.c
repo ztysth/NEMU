@@ -60,6 +60,8 @@ static int cmd_si(char *args);
 static int cmd_info(char *args);
 static int cmd_x(char *args);
 static int cmd_p(char *args);
+static int cmd_w(char *args);
+static int cmd_d(char *args);
 extern void wp_display();
 
 static struct {
@@ -77,6 +79,8 @@ static struct {
   { "info", "Show register state or watchpoint information", cmd_info },
   { "x", "Scan memory", cmd_x },
   { "p", "Evaluate expression", cmd_p },
+  { "w", "Create watchpoint", cmd_w},
+  { "d", "Delete watchpoint", cmd_d},
 
 };
 
@@ -229,6 +233,30 @@ static int cmd_p(char *args) {
   } else {
     printf("Invalid expression: %s\n", args);
   }
+  return 0;
+}
+
+static int cmd_w(char *args) {
+  if (args == NULL) {
+    printf("Usage: w EXPR\n");
+    return 0;
+  }
+  new_wp(args);
+  return 0;
+}
+
+static int cmd_d(char *args) {
+  if (args == NULL) {
+    printf("Usage: d N\n");
+    return 0;
+  }
+  char *endptr;
+  long wp_num = strtol(args, &endptr, 10);
+  if (*endptr != '\0' || wp_num < 0 || wp_num > 31) {
+    printf("Invalid watchpoint number: %s\n", args);
+    return 0;
+  }
+  free_wp((word_t)wp_num); 
   return 0;
 }
 

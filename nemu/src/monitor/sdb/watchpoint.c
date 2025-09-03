@@ -17,13 +17,14 @@
 
 #define NR_WP 32
 
-typedef struct watchpoint {
-  int NO;
-  struct watchpoint *next;
+// typedef struct watchpoint {
+//   int NO;
+//   struct watchpoint *next;
 
-  /* TODO: Add more members if necessary */
-
-} WP;
+//   /* TODO: Add more members if necessary */
+//   char expr[100];
+//   word_t val;
+// } WP;
 
 static WP wp_pool[NR_WP] = {};
 static WP *head = NULL, *free_ = NULL;
@@ -46,9 +47,85 @@ void wp_display() {
     printf("No watchpoint.\n");
     return;
   }
-  printf("Num:");
   while (temp != NULL) {
-    printf("%d\n", temp->NO);
+    printf("Num:%u\n", temp->NO);
+    printf("Expr: %s\n", temp->expr);
+    printf("Value: %u\n", temp->val);
+    printf("\n");
     temp = temp->next;
+  }
+}
+
+WP* new_wp(char *args) {
+  WP *new_node = free_;
+  free_ = free_->next;
+  
+  strncpy(new_node->expr, args, sizeof(new_node->expr) - 1);
+  new_node->expr[sizeof(new_node->expr) - 1] = '\0';
+  
+  bool success = false;
+  new_node->val = expr(args, &success);
+  if (!success) {
+      printf("Invalid expression: %s\n", args);
+      new_node->next = free_;
+      free_ = new_node;
+      return NULL;
+  }
+  
+  new_node->next = head;
+  head = new_node;
+  
+  printf("Set watchpoint %u on expression \"%s\"\n", new_node->NO, new_node->expr);
+  return new_node;
+}
+
+void free_wp(word_t no) {
+  WP *prev = NULL;
+  WP *curr = head;
+
+  while (curr != NULL) {
+    if (curr->NO == no) {
+      break;
+    }
+    prev = curr;
+    curr = curr->next;
+  }
+
+  if (curr == NULL) {
+    printf("Watchpoint %u not found.\n", no);
+    return;
+  }
+
+  if (prev == NULL) {
+    head = curr->next;
+  } else {
+    prev->next = curr->next;
+  }
+
+  curr->next = free_;
+  free_ = curr;
+
+  printf("Watchpoint %u has been freed.\n", no);
+}
+
+void scan_wp() {
+  WP *wp = head;
+  while (wp != NULL) {
+    bool success;
+    word_t new_val = expr(wp->expr, &success);
+    if (!success) {
+      nemu_state.state = NEMU_ABORT;
+      printf("Error evaluating watchpoint expression \"%s\".\n", wp->expr);
+      break;
+    }
+    if (new_val != wp->val) {
+      nemu_state.state = NEMU_STOP;
+      printf("Watchpoint %d triggered!\n", wp->NO);
+      printf("Old value: 0x%x\n", wp->val);
+      printf("New value: 0x%x\n", new_val);
+      wp->val = new_val;
+      break;
+    }
+    wp = wp->next;
   }
 }

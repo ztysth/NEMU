@@ -18,7 +18,19 @@
 
 #include <common.h>
 
+typedef struct watchpoint {
+  int NO;
+  struct watchpoint *next;
+
+  /* TODO: Add more members if necessary */
+  char expr[100];
+  word_t val;
+} WP;
+
 word_t expr(char *e, bool *success);
 void wp_display();
+WP* new_wp(char *args);
+void free_wp(word_t no);
+void scan_wp();
 
 #endif
