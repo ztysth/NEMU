@@ -26,7 +26,7 @@
 word_t eval(int p, int q, bool *success);
 
 enum {
-  TK_NOTYPE = 256, TK_EQ, TK_LPAREN, TK_RPAREN, TK_NUM, TK_DEREF, TK_HNUM, TK_NEG, TK_REG
+  TK_NOTYPE = 256, TK_EQ, TK_LPAREN, TK_RPAREN, TK_NUM, TK_HNUM, TK_NEG, TK_REG
 
   /* TODO: Add more token types */
 
@@ -42,6 +42,10 @@ static struct rule {
    */
 
   {" +", TK_NOTYPE},    // spaces
+  {"0[xX][0-9a-fA-F]+", TK_HNUM}, // hexadecimal integers
+  {"[0-9]+", TK_NUM},   // decimal integers
+  {"\\$[a-zA-Z0-9]+", TK_REG},  // register
+  {"[a-zA-Z0-9]+", TK_REG},     // register
   {"\\+", '+'},         // plus
   {"-", '-'},           // minus
   {"\\*", '*'},         // multiply
@@ -49,9 +53,6 @@ static struct rule {
   {"\\(", TK_LPAREN},   // left parenthesis
   {"\\)", TK_RPAREN},   // right parenthesis
   {"==", TK_EQ},        // equal
-  {"[0-9]+", TK_NUM},   // decimal integers
-  {"0[xX][0-9a-fA-F]+", TK_HNUM}, // hexadecimal integers
-  {"\\$\\w+", TK_REG},  // register
 };
 
 #define NR_REGEX ARRLEN(rules)
@@ -91,7 +92,6 @@ static bool make_token(char *e) {
   nr_token = 0;
 
   while (e[position] != '\0') {
-    /* Try all rules one by one. */
     for (i = 0; i < NR_REGEX; i ++) {
       if (regexec(&re[i], e + position, 1, &pmatch, 0) == 0 && pmatch.rm_so == 0) {
         char *substr_start = e + position;
@@ -111,8 +111,24 @@ static bool make_token(char *e) {
           case TK_NOTYPE:
             break;
           case '+':
+            tokens[nr_token].type = rules[i].token_type;
+            tokens[nr_token].str[0] = '\0';
+            nr_token++;
+            break;
           case '-':
+            if (nr_token == 0 || (tokens[nr_token-1].type != TK_NUM && tokens[nr_token-1].type != TK_HNUM && tokens[nr_token-1].type != TK_REG && tokens[nr_token-1].type != TK_RPAREN)) {
+                tokens[nr_token].type = TK_NEG;
+            } else {
+                tokens[nr_token].type = rules[i].token_type;
+            }
+            tokens[nr_token].str[0] = '\0';
+            nr_token++;
+            break;
           case '*':
+            tokens[nr_token].type = rules[i].token_type;
+            tokens[nr_token].str[0] = '\0';
+            nr_token++;
+            break;
           case '/':
           case TK_LPAREN:
           case TK_RPAREN:
@@ -123,7 +139,6 @@ static bool make_token(char *e) {
             break;
           case TK_NUM:
             tokens[nr_token].type = TK_NUM;
-            // 溢出检查
             if (substr_len >= sizeof(tokens[nr_token].str)) {
               printf("Number token too long at position %d\n", position);
               return false;
@@ -132,8 +147,19 @@ static bool make_token(char *e) {
             tokens[nr_token].str[substr_len] = '\0';
             nr_token++;
             break;
+          case TK_HNUM:
+          case TK_REG:
+            tokens[nr_token].type = rules[i].token_type;
+            if (substr_len >= sizeof(tokens[nr_token].str)) {
+              printf("Token too long at position %d\n", position);
+              return false;
+            }
+            strncpy(tokens[nr_token].str, substr_start, substr_len);
+            tokens[nr_token].str[substr_len] = '\0';
+            nr_token++;
+            break;
           default:
-            TODO();
+            assert(0);
         }
 
         break;
@@ -177,14 +203,16 @@ static bool check_parentheses(int p, int q) {
 
 int operator_rule(int op_type) {
   switch (op_type) {
+    case TK_EQ:
+      return 1;
     case '+':
     case '-':
-      return 1;
+      return 2;
     case '*':
     case '/':
-      return 2;
-    case TK_DEREF:
       return 3;
+    case TK_NEG:
+      return 4;
     default:
       printf("Unknown operator type: %d\n", op_type);
       assert(0);
@@ -207,6 +235,8 @@ word_t eval(int p, int q, bool *success) {
       return atoi(tokens[p].str);
     } else if (tokens[p].type == TK_HNUM) {
       return strtol(tokens[p].str, NULL, 16);
+    } else if (tokens[p].type == TK_REG) {
+      return isa_reg_str2val(tokens[p].str + 1, success);
     } else {
       *success = false;
       return 0;
@@ -222,26 +252,24 @@ word_t eval(int p, int q, bool *success) {
     int op = -1;
     int op_type = 0;
     int level = 0;
+    int p_count = 0;
     for(int i = p; i <= q; i++) {
       if (tokens[i].type == TK_LPAREN) {
-        int count = 1;
-        i++;
-        while (i <= q && count > 0) {
-          if (tokens[i].type == TK_LPAREN) count++;
-          else if (tokens[i].type == TK_RPAREN) count--;
-          i++;
-        }
-        i--;
-        continue;
+        p_count++;
+      } else if (tokens[i].type == TK_RPAREN) {
+        p_count--;
       }
       
-      if (tokens[i].type == '+' || tokens[i].type == '-' || 
-          tokens[i].type == '*' || tokens[i].type == '/') {
-        int curr_level = operator_rule(tokens[i].type);
-        if (op == -1 || curr_level <= level) {
-          level = curr_level;
-          op = i;
-          op_type = tokens[i].type;
+      if (p_count == 0) {
+        if (tokens[i].type == '+' || tokens[i].type == '-' || 
+            tokens[i].type == '*' || tokens[i].type == '/' ||
+            tokens[i].type == TK_EQ || tokens[i].type == TK_NEG) {
+              int curr_level = operator_rule(tokens[i].type);
+              if (op == -1 || curr_level <= level) {
+                  level = curr_level;
+                  op = i;
+                  op_type = tokens[i].type;
+              }
         }
       }
     }
@@ -251,8 +279,22 @@ word_t eval(int p, int q, bool *success) {
       return 0;
     }
     
+    if (op_type == TK_NEG) {
+        word_t val = eval(op + 1, q, success);
+        if (!*success) {
+            return 0;
+        }
+        return -val;
+    }
+    
     word_t val1 = eval(p, op - 1, success);
+    if (!*success) {
+      return 0;
+    }
     word_t val2 = eval(op + 1, q, success);
+    if (!*success) {
+      return 0;
+    }
 
     switch (op_type) {
       case '+': return val1 + val2;
@@ -265,9 +307,9 @@ word_t eval(int p, int q, bool *success) {
           return 0;
         }
         return (sword_t)val1 / (sword_t)val2;;
+      case TK_EQ: return val1 == val2;
       default: 
         assert(0);
     }
   }
 }
-

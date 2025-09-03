@@ -41,9 +41,10 @@ static void gen(char c);
 static void gen_rand_op();
 
 static void gen_rand_expr() {
-  switch (choose(3)) {
+  switch (choose(4)) {
     case 0: gen_num(); break;
     case 1: gen('('); gen_rand_expr(); gen(')'); break;
+    case 2: gen('('); gen('-'); gen_rand_expr(); gen(')'); break;
     default: gen_rand_expr(); gen_rand_op(); gen_rand_expr(); break;
   }
 }
