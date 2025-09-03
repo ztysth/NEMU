@@ -16,6 +16,7 @@
 #include <isa.h>
 #include <string.h>
 #include <stdlib.h>
+#include <memory/paddr.h>
 
 /* We use the POSIX regex functions to process regular expressions.
  * Type 'man regex' for more information about POSIX regex functions.
@@ -26,7 +27,7 @@
 word_t eval(int p, int q, bool *success);
 
 enum {
-  TK_NOTYPE = 256, TK_EQ, TK_LPAREN, TK_RPAREN, TK_NUM, TK_HNUM, TK_NEG, TK_REG
+  TK_NOTYPE = 256, TK_EQ, TK_LPAREN, TK_RPAREN, TK_NUM, TK_HNUM, TK_NEG, TK_REG, TK_DEREF, TK_NEQ, TK_AND
 
   /* TODO: Add more token types */
 
@@ -53,6 +54,8 @@ static struct rule {
   {"\\(", TK_LPAREN},   // left parenthesis
   {"\\)", TK_RPAREN},   // right parenthesis
   {"==", TK_EQ},        // equal
+  {"!=", TK_NEQ},       // not equal
+  {"&&", TK_AND},       // and
 };
 
 #define NR_REGEX ARRLEN(rules)
@@ -133,6 +136,8 @@ static bool make_token(char *e) {
           case TK_LPAREN:
           case TK_RPAREN:
           case TK_EQ:
+          case TK_NEQ:
+          case TK_AND:
             tokens[nr_token].type = rules[i].token_type;
             tokens[nr_token].str[0] = '\0';
             nr_token++;
@@ -182,6 +187,12 @@ word_t expr(char *e, bool *success) {
   }
 
   /* TODO: Insert codes to evaluate the expression. */
+  for (int i = 0; i < nr_token; i ++) {
+  if (tokens[i].type == '*' && (i == 0 || tokens[i - 1].type == '+' || tokens[i - 1].type == '-' || tokens[i - 1].type == '*' || tokens[i - 1].type == '/') ) {
+    tokens[i].type = TK_DEREF;
+    }
+  }
+  
   return eval(0, nr_token - 1, success);
 }
 
@@ -203,7 +214,10 @@ static bool check_parentheses(int p, int q) {
 
 int operator_rule(int op_type) {
   switch (op_type) {
+    case TK_AND:
+      return 0;
     case TK_EQ:
+    case TK_NEQ:
       return 1;
     case '+':
     case '-':
@@ -212,6 +226,7 @@ int operator_rule(int op_type) {
     case '/':
       return 3;
     case TK_NEG:
+    case TK_DEREF:
       return 4;
     default:
       printf("Unknown operator type: %d\n", op_type);
@@ -236,7 +251,11 @@ word_t eval(int p, int q, bool *success) {
     } else if (tokens[p].type == TK_HNUM) {
       return strtol(tokens[p].str, NULL, 16);
     } else if (tokens[p].type == TK_REG) {
-      return isa_reg_str2val(tokens[p].str + 1, success);
+      if (tokens[p].str[0] == '$') {
+          return isa_reg_str2val(tokens[p].str + 1, success);
+      } else {
+          return isa_reg_str2val(tokens[p].str, success);
+      }
     } else {
       *success = false;
       return 0;
@@ -251,7 +270,7 @@ word_t eval(int p, int q, bool *success) {
   else {
     int op = -1;
     int op_type = 0;
-    int level = 0;
+    int level = -1;
     int p_count = 0;
     for(int i = p; i <= q; i++) {
       if (tokens[i].type == TK_LPAREN) {
@@ -263,7 +282,9 @@ word_t eval(int p, int q, bool *success) {
       if (p_count == 0) {
         if (tokens[i].type == '+' || tokens[i].type == '-' || 
             tokens[i].type == '*' || tokens[i].type == '/' ||
-            tokens[i].type == TK_EQ || tokens[i].type == TK_NEG) {
+            tokens[i].type == TK_EQ || tokens[i].type == TK_NEQ ||
+            tokens[i].type == TK_AND || tokens[i].type == TK_NEG ||
+            tokens[i].type == TK_DEREF) {
               int curr_level = operator_rule(tokens[i].type);
               if (op == -1 || curr_level <= level) {
                   level = curr_level;
@@ -285,6 +306,29 @@ word_t eval(int p, int q, bool *success) {
             return 0;
         }
         return -val;
+    }
+
+    if (op_type == TK_DEREF) {
+        word_t addr = eval(op + 1, q, success);
+        if (!*success) {
+            return 0;
+        }
+        return paddr_read(addr, 4);
+    }
+
+    if (op_type == TK_AND) {
+        word_t val1 = eval(p, op - 1, success);
+        if (!*success) {
+            return 0;
+        }
+        if (val1 == 0) {
+            return 0;
+        }
+        word_t val2 = eval(op + 1, q, success);
+        if (!*success) {
+            return 0;
+        }
+        return val1 && val2;
     }
     
     word_t val1 = eval(p, op - 1, success);
@@ -308,6 +352,7 @@ word_t eval(int p, int q, bool *success) {
         }
         return (sword_t)val1 / (sword_t)val2;;
       case TK_EQ: return val1 == val2;
+      case TK_NEQ: return val1 != val2;
       default: 
         assert(0);
     }
