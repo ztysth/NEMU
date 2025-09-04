@@ -121,8 +121,8 @@ void scan_wp() {
     if (new_val != wp->val) {
       nemu_state.state = NEMU_STOP;
       printf("Watchpoint %d triggered!\n", wp->NO);
-      printf("Old value: 0x%x\n", wp->val);
-      printf("New value: 0x%x\n", new_val);
+      printf("Old value: %u\n", wp->val);
+      printf("New value: %u\n", new_val);
       wp->val = new_val;
       break;
     }
