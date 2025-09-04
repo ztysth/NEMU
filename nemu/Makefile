@@ -24,6 +24,9 @@ endif
 
 remove_quote = $(patsubst "%",%,$(1))
 
+count:
+	@find ./ -type f \( -name "*.c" -o -name "*.h" \) -exec cat {} + | wc -l
+
 # Extract variabls from menuconfig
 GUEST_ISA ?= $(call remove_quote,$(CONFIG_ISA))
 ENGINE ?= $(call remove_quote,$(CONFIG_ENGINE))
