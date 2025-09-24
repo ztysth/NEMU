@@ -166,6 +166,44 @@ config WATCHPOINT
   help
     Enable support for watchpoints.
 
+config IRINGBUF
+  depends on TARGET_NATIVE_ELF && ENGINE_INTERPRETER
+  bool "Enable instruction ring buffer"
+  default y
+  help
+    Enable instruction ring buffer for debugging. When an error occurs, 
+    the recent instructions will be displayed.
+
+config IRINGBUF_SIZE
+  depends on IRINGBUF
+  int "Size of instruction ring buffer"
+  default 16
+  range 1 1024
+  help
+    Number of instructions to keep in the ring buffer.
+
+config MTRACE
+  bool "Enable memory access tracer"
+  default n
+  help
+    Enable memory access tracer to log every memory read and write operation.
+
+config MTRACE_START
+  depends on MTRACE
+  hex "When memory tracing is enabled"
+  default 0x80000000
+  range 0x80000000 0x87FFFFFF
+  help
+    The memory tracer will start logging memory accesses after executing this many instructions.
+
+config MTRACE_END
+  depends on MTRACE
+  hex "When memory tracing is disabled"
+  default 0x87FFFFFF
+  range 0x80000000 0x87FFFFFF
+  help
+    The memory tracer will stop logging memory accesses after executing this many instructions.
+
 choice
   prompt "Reference design"
   default DIFFTEST_REF_SPIKE if ISA_riscv

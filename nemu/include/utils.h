@@ -73,5 +73,16 @@ uint64_t get_time();
     log_write(__VA_ARGS__); \
   } while (0)
 
+// ----------- iringbuf -----------
+
+#ifdef CONFIG_IRINGBUF
+void iringbuf_push(vaddr_t pc, uint32_t inst, const char *disasm);
+void iringbuf_display(vaddr_t error_pc);
+#endif
+
+#ifdef CONFIG_MTRACE
+void display_read_mem(paddr_t addr, int len);
+void display_write_mem(paddr_t addr, int len, uint32_t data);
+#endif
 
 #endif

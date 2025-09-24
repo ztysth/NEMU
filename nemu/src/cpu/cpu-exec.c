@@ -17,6 +17,7 @@
 #include <cpu/decode.h>
 #include <cpu/difftest.h>
 #include <locale.h>
+#include <string.h>
 #include "../monitor/sdb/sdb.h"
 
 /* The assembly code of instructions executed is only output to the screen
@@ -25,6 +26,7 @@
  * You can modify this value as you want.
  */
 #define MAX_INST_TO_PRINT 10
+
 
 CPU_state cpu = {};
 uint64_t g_nr_guest_inst = 0;
@@ -72,6 +74,15 @@ static void exec_once(Decode *s, vaddr_t pc) {
   void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte);
   disassemble(p, s->logbuf + sizeof(s->logbuf) - p,
       MUXDEF(CONFIG_ISA_x86, s->snpc, s->pc), (uint8_t *)&s->isa.inst, ilen);
+  
+  /* Record instruction in iringbuf */
+#ifdef CONFIG_IRINGBUF
+  char disasm_buf[64];
+  disassemble(disasm_buf, sizeof(disasm_buf), 
+              MUXDEF(CONFIG_ISA_x86, s->snpc, s->pc), 
+              (uint8_t *)&s->isa.inst, ilen);
+  iringbuf_push(s->pc, s->isa.inst, disasm_buf);
+#endif
 #endif
 }
 
@@ -97,6 +108,9 @@ static void statistic() {
 
 void assert_fail_msg() {
   isa_reg_display();
+#ifdef CONFIG_IRINGBUF
+  iringbuf_display(nemu_state.halt_pc);
+#endif
   statistic();
 }
 
@@ -126,6 +140,9 @@ void cpu_exec(uint64_t n) {
            (nemu_state.halt_ret == 0 ? ANSI_FMT("HIT GOOD TRAP", ANSI_FG_GREEN) :
             ANSI_FMT("HIT BAD TRAP", ANSI_FG_RED))),
           nemu_state.halt_pc);
+#ifdef CONFIG_IRINGBUF
+      iringbuf_display(nemu_state.halt_pc);
+#endif
       // fall through
     case NEMU_QUIT: statistic();
   }
