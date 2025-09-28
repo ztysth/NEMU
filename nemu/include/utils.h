@@ -85,4 +85,13 @@ void display_read_mem(paddr_t addr, int len);
 void display_write_mem(paddr_t addr, int len, uint32_t data);
 #endif
 
+#ifdef CONFIG_FTRACE
+void init_ftrace(const char *elf_filename);
+void cleanup_ftrace(void);
+const char *ftrace_func_name(vaddr_t addr);
+void ftrace_call(vaddr_t pc, vaddr_t target);
+void ftrace_ret(vaddr_t pc);
+int ftrace_depth(void);
+#endif
+
 #endif
