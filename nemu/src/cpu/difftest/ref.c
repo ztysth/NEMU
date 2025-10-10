@@ -19,18 +19,31 @@
 #include <memory/paddr.h>
 
 __EXPORT void difftest_memcpy(paddr_t addr, void *buf, size_t n, bool direction) {
-  assert(0);
+  if (direction == DIFFTEST_TO_REF) {
+    // Copy from buf to NEMU memory
+    memcpy(guest_to_host(addr), buf, n);
+  } else {
+    // Copy from NEMU memory to buf
+    memcpy(buf, guest_to_host(addr), n);
+  }
 }
 
 __EXPORT void difftest_regcpy(void *dut, bool direction) {
-  assert(0);
+  if (direction == DIFFTEST_TO_REF) {
+    // Copy from DUT to REF (NEMU)
+    memcpy(&cpu, dut, sizeof(cpu));
+  } else {
+    // Copy from REF (NEMU) to DUT
+    memcpy(dut, &cpu, sizeof(cpu));
+  }
 }
 
 __EXPORT void difftest_exec(uint64_t n) {
-  assert(0);
+  cpu_exec(n);
 }
 
 __EXPORT void difftest_raise_intr(word_t NO) {
+  // Not used for now
   assert(0);
 }
 
