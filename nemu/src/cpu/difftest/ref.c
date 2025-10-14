@@ -47,6 +47,10 @@ __EXPORT void difftest_raise_intr(word_t NO) {
   assert(0);
 }
 
+__EXPORT uint32_t difftest_getmem(paddr_t addr) {
+  return *(uint32_t *)guest_to_host(addr);
+}
+
 __EXPORT void difftest_init(int port) {
   void init_mem();
   init_mem();
