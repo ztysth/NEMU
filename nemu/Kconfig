@@ -212,6 +212,12 @@ config FTRACE
     Enable function call tracer to log function calls and returns.
     This requires an ELF file to be provided with the --elf option.
 
+config DTRACE
+  bool "Enable device I/O tracer"
+  default n
+  help
+    Enable device I/O tracer to log every device I/O read and write operation.
+
 choice
   prompt "Reference design"
   default DIFFTEST_REF_SPIKE if ISA_riscv
