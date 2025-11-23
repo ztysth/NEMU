@@ -22,6 +22,9 @@
 #define R(i) gpr(i)
 #define Mr vaddr_read
 #define Mw vaddr_write
+#define Cr csr_r
+#define Cw csr_w
+
 
 enum {
   TYPE_I, TYPE_U, TYPE_S, TYPE_J, TYPE_R, TYPE_B, 
@@ -142,7 +145,10 @@ static int decode_exec(Decode *s) {
   INSTPAT("0000001 ????? ????? 111 ????? 01100 11", remu   , R, R(rd) = (uint32_t)src1 % (uint32_t)src2);
 
   // System Instructions
-  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall  , N, NEMUTRAP(s->pc, R(10))); // R(10) is $a0
+  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall  , N, {bool success; s->dnpc = isa_raise_intr(isa_reg_str2val("a7", &success), s->pc);});
+  INSTPAT("00110000001000000000000001110011", mret   , N, s->dnpc = cpu.csr.mepc;);
+  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, {word_t old = Cr(imm);Cw(imm, src1);R(rd) = old;});
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, {word_t old = Cr(imm);Cw(imm, src1 | old);R(rd) = old;});
   INSTPAT("0000000 00001 00000 000 00000 11100 11", ebreak , N, NEMUTRAP(s->pc, R(10))); // R(10) is $a0
 
   // Invalid instruction (must be last)

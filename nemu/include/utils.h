@@ -80,6 +80,7 @@ void iringbuf_push(vaddr_t pc, uint32_t inst, const char *disasm);
 void iringbuf_display(vaddr_t error_pc);
 #endif
 
+// ----------- tracer -----------
 #ifdef CONFIG_MTRACE
 void display_read_mem(paddr_t addr, int len);
 void display_write_mem(paddr_t addr, int len, uint32_t data);
@@ -92,6 +93,15 @@ const char *ftrace_func_name(vaddr_t addr);
 void ftrace_call(vaddr_t pc, vaddr_t target);
 void ftrace_ret(vaddr_t pc);
 int ftrace_depth(void);
+#endif
+
+#ifdef CONFIG_DTRACE
+void display_io_read(ioaddr_t addr, int len, IOMap *map);
+void display_io_write(ioaddr_t addr, int len, word_t data, IOMap *map);
+#endif
+
+#ifdef CONFIG_ETRACE
+void display_etrace(word_t NO, vaddr_t epc, vaddr_t mvec);
 #endif
 
 #endif
