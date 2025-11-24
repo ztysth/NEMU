@@ -26,6 +26,15 @@ bool isa_difftest_checkregs(CPU_state *ref, vaddr_t pc) {
   if(cpu.pc != ref->pc) {
     return false;
   }
+  if(cpu.csr.mstatus != ref->csr.mstatus) {
+    return false;
+  }
+  if(cpu.csr.mepc != ref->csr.mepc) {
+    return false;
+  }
+  if(cpu.csr.mtvec != ref->csr.mtvec) {
+    return false;
+  }
   return true;
 }
 

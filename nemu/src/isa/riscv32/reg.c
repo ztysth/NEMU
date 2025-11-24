@@ -26,8 +26,12 @@ const char *regs[] = {
 void isa_reg_display() {
   for (int i = 0; i < 32; i ++) {
     printf("%s\t0x%08x\n", regs[i], cpu.gpr[i]);
-    printf("pc\t0x%08x\n", cpu.pc);
   }
+  printf("pc\t0x%08x\n", cpu.pc);
+  printf("mstatus\t0x%08x\n", cpu.csr.mstatus);
+  printf("mcause\t0x%08x\n", cpu.csr.mcause);
+  printf("mepc\t0x%08x\n", cpu.csr.mepc);
+  printf("mtvec\t0x%08x\n", cpu.csr.mtvec);
 }
 
 word_t isa_reg_str2val(const char *s, bool *success) {
