@@ -22,6 +22,13 @@ word_t isa_raise_intr(word_t NO, vaddr_t epc) {
    */
   cpu.csr.mcause = NO;
   cpu.csr.mepc = epc;
+
+  word_t mstatus = cpu.csr.mstatus;
+  word_t mie = (mstatus >> 3) & 0x1;
+
+  mstatus = (mstatus & ~0x1888) | (mie << 7) | (3 << 11);
+  cpu.csr.mstatus = mstatus;
+
   #ifdef CONFIG_ETRACE
   display_etrace(NO, epc, cpu.csr.mtvec);
   #endif
