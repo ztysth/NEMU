@@ -146,7 +146,7 @@ static int decode_exec(Decode *s) {
 
   // System Instructions
   INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall  , N, {s->dnpc = isa_raise_intr(0xb, s->pc);});
-  INSTPAT("00110000001000000000000001110011", mret   , N, {word_t mstatus = cpu.csr.mstatus; word_t mpie = (mstatus >> 7) & 0x1; mstatus = (mstatus & ~0x1888) | (mpie << 3) | (1 << 7); cpu.csr.mstatus = mstatus; s->dnpc = cpu.csr.mepc;});
+  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret   , N, {word_t m = cpu.csr.mstatus; word_t mpie = (m >> 7) & 0x1; cpu.csr.mstatus = (m & ~0x1888) | (mpie << 3) | (1 << 7); s->dnpc = cpu.csr.mepc;});
   INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw  , I, {word_t old = Cr(imm);Cw(imm, src1);R(rd) = old;});
   INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, {word_t old = Cr(imm);Cw(imm, src1 | old);R(rd) = old;});
   INSTPAT("0000000 00001 00000 000 00000 11100 11", ebreak , N, NEMUTRAP(s->pc, R(10))); // R(10) is $a0
