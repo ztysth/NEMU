@@ -17,6 +17,7 @@
 #define __SDB_H__
 
 #include <common.h>
+#include <isa.h>
 
 typedef struct watchpoint {
   int NO;

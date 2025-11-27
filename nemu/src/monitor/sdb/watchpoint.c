@@ -118,10 +118,11 @@ void scan_wp() {
       printf("Error evaluating watchpoint expression \"%s\".\n", wp->expr);
       break;
     }
-    if (new_val != wp->val) {
+    if (new_val != 0) {
       nemu_state.state = NEMU_STOP;
       printf("Watchpoint %d triggered!\n", wp->NO);
       printf("value: %u\n", new_val);
+      isa_reg_display();
       break;
     }
     wp = wp->next;
