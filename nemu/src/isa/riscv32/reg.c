@@ -19,13 +19,9 @@
 const char *regs[] = {
   "$0", "ra", "sp", "gp", "tp", "t0", "t1", "t2",
   "s0", "s1", "a0", "a1", "a2", "a3", "a4", "a5"
-#ifdef CONFIG_RVE
-};
-#else
   , "a6", "a7", "s2", "s3", "s4", "s5", "s6", "s7",
   "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6"
 };
-#endif
 
 void isa_reg_display() {
   for (int i = 0; i < ARRLEN(cpu.gpr); i ++) {
@@ -36,6 +32,8 @@ void isa_reg_display() {
   printf("mcause\t0x%08x\n", cpu.csr.mcause);
   printf("mepc\t0x%08x\n", cpu.csr.mepc);
   printf("mtvec\t0x%08x\n", cpu.csr.mtvec);
+  printf("mvendorid\t0x%08x\n", cpu.csr.mvendorid);
+  printf("marchid\t0x%08x\n", cpu.csr.marchid);
 }
 
 word_t isa_reg_str2val(const char *s, bool *success) {

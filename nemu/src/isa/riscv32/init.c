@@ -37,6 +37,8 @@ static void restart() {
   cpu.csr.mcause = 0;
   cpu.csr.mepc = 0;
   cpu.csr.mtvec = 0;
+  cpu.csr.mvendorid = 0x79737978;
+  cpu.csr.marchid = 0x017ED8B9;
 }
 
 void init_isa() {

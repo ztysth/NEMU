@@ -89,6 +89,10 @@ void init_difftest(char *ref_so_file, long img_size, int port) {
   ref_difftest_init(port);
   ref_difftest_memcpy(RESET_VECTOR, guest_to_host(RESET_VECTOR), img_size, DIFFTEST_TO_REF);
   ref_difftest_regcpy(&cpu, DIFFTEST_TO_REF);
+
+  cpu.csr.mvendorid = 0x79737978;
+  cpu.csr.marchid = 0x017ED8B9;
+  printf("[NEMU After sync] mvendorid: 0x%08x, marchid: 0x%08x\n", cpu.csr.mvendorid, cpu.csr.marchid);
 }
 
 static void checkregs(CPU_state *ref, vaddr_t pc) {

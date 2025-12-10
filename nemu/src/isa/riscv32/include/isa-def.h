@@ -24,6 +24,8 @@ typedef struct {
   word_t mcause;
   vaddr_t mepc;
   vaddr_t mtvec;
+  word_t mvendorid;
+  word_t marchid;
 } MUXDEF(CONFIG_RV64, riscv64_CSR, riscv32_CSR);
 
 typedef struct {
