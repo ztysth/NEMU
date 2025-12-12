@@ -73,7 +73,7 @@ static inline void update_screen() {
 
 void vga_update_screen() {
 #ifdef CONFIG_TARGET_AM
-  if (io_read(AM_GPU_STATUS).ready) {
+  if (io_read(AM_GPU_FBRAW).sync) {
     IFDEF(CONFIG_VGA_SHOW_SCREEN, update_screen());
   }
 #else
