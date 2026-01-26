@@ -32,6 +32,10 @@ __EXPORT void difftest_regcpy(void *dut, bool direction) {
   if (direction == DIFFTEST_TO_REF) {
     // Copy from DUT to REF (NEMU)
     memcpy(&cpu, dut, sizeof(cpu));
+
+    // Force set correct mvendorid and marchid
+    cpu.csr.mvendorid = 0x79737978;
+    cpu.csr.marchid = 0x017ED8B9;
   } else {
     // Copy from REF (NEMU) to DUT
     memcpy(dut, &cpu, sizeof(cpu));
